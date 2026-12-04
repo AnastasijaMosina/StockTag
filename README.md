@@ -34,15 +34,21 @@ Run `npm run build` before `npm start`.
 | Next.js Route Handlers | Server-side AI integration | Framework support; provider integration pending |
 | Canvas API | Image resizing | Native browser API; workflow pending |
 | File System Access API | Access to original photos | Native browser API; workflow pending |
-| exifr | Reading photo metadata | Installed |
+| exifr | Reading embedded EXIF, IPTC, and XMP metadata | Shown locally for the selected photo |
 | exiftool-vendored | Writing IPTC/XMP metadata | Installed; externalized for Node.js server use |
 | Zod | Validating AI responses | Installed; response schema pending |
 
 ## Implementation boundaries
 
-This is a project scaffold, not a working photo-processing application. The
-homepage labels the planned workflow; photo selection, resizing, AI requests,
-metadata validation, and export have not yet been implemented.
+This is a project scaffold with browser-side photo selection implemented. Users
+can add one or more images, select one photo at a time, and remove
+photos before processing. Selecting another photo deselects the previous one;
+clicking the selected photo deselects it. The remaining photo workflow—resizing, AI requests,
+metadata validation, and export—has not yet been implemented.
+
+The **Existing metadata** panel shows only the selected photo's embedded keywords,
+title, and description from EXIF, IPTC, and XMP locally. It shows loading, empty, and
+read-error states separately. Reading does not upload or modify the original.
 
 Browser APIs and `exifr` belong in client components or browser-only helpers.
 File System Access requires a secure context (HTTPS or localhost), explicit user
@@ -74,21 +80,21 @@ capabilities with the chosen host. Edge runtime and static export cannot run it.
 - `src/app`: App Router pages, layout, styles, and Route Handlers.
 - `src/app/api/analyze/route.ts`: analysis endpoint scaffold.
 - `src/app/api/metadata/route.ts`: metadata export endpoint scaffold.
-- `src/components`: Header and reserved photo-workflow component modules.
+- `src/components`: Header and photo-selection components.
 - `src/components/ui`: shadcn/ui components.
-- `src/hooks`: reserved photo-state and processing-queue hook modules.
-- `src/lib/client`: reserved file access, resizing, metadata, and API modules.
+- `src/hooks`: photo selection state and reserved processing-queue hook.
+- `src/lib/client`: embedded metadata reader and reserved file access, resizing, and API modules.
 - `src/lib/server`: server-only AI and ExifTool module scaffolds.
 - `src/lib/schemas.ts` and `src/lib/prompts.ts`: reserved validation and prompt modules.
 - `src/lib/utils.ts`: shared UI utilities.
-- `src/types/photo.ts`: reserved photo-workflow types.
+- `src/types/photo.ts`: photo selection type.
 - `.env.local`: ignored local configuration; no credentials configured.
 - `public`: static assets.
 - `components.json`: shadcn/ui configuration.
 
 The project root remains `StockTag`; no nested `stock-tagger` directory is needed.
-Header is extracted and used by the homepage. The other new modules are TODO
-scaffolds, not implemented components or helpers. Both API endpoints return HTTP
-501 with an explicit error on POST until their workflows are implemented.
+Photo previews use temporary object URLs that are released when photos are
+removed or the page is closed. Both API endpoints return HTTP 501 with an
+explicit error on POST until their workflows are implemented.
 
 Add further UI components with `npx shadcn@latest add <component>`.

@@ -1,2 +1,6 @@
-// TODO: Define photo, metadata, and processing-state types for the workflow.
-export {};
+export interface Photo {
+  id: string;
+  file: File;
+  previewUrl: string;
+  selected: boolean;
+}
