@@ -1,14 +1,21 @@
 import Image from "next/image";
 import { Check, X } from "lucide-react";
 import type { Photo } from "@/types/photo";
+import { StatusBadge } from "./StatusBadge";
 
 interface PhotoRowProps {
   photo: Photo;
   onToggle: (id: string) => void;
   onRemove: (id: string) => void;
+  onRetry: (id: string) => void;
+  onSkip: (id: string) => void;
+  running: boolean;
 }
 
-export function PhotoRow({ photo, onToggle, onRemove }: PhotoRowProps) {
+export function PhotoRow({ photo, onToggle, onRemove, onRetry, onSkip, running }: PhotoRowProps) {
+  const status = photo.processing.status;
+  const retryable = ["error", "cancelled", "skipped"].includes(status);
+  const skippable = ["idle", "queued", "reading", "resizing", "analyzing"].includes(status);
   return (
     <article
       className={`overflow-hidden rounded-lg border transition-colors ${
@@ -67,6 +74,38 @@ export function PhotoRow({ photo, onToggle, onRemove }: PhotoRowProps) {
           {formatFileSize(photo.file.size)}
         </span>
       </div>
+      <p className="px-3 pb-2.5 text-[11px] text-[#858a99]">
+        {photo.fileHandle ? "Original file linked" : "Download copy only"}
+      </p>
+      <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5">
+        <StatusBadge state={photo.processing} />
+        {retryable && (
+          <button
+            type="button"
+            onClick={() => onRetry(photo.id)}
+            disabled={running}
+            aria-label={`Retry ${photo.file.name}`}
+            className="text-[12px] text-[#514fba] underline disabled:opacity-50"
+          >
+            Retry
+          </button>
+        )}
+        {skippable && (
+          <button
+            type="button"
+            onClick={() => onSkip(photo.id)}
+            aria-label={`Skip ${photo.file.name}`}
+            className="text-[12px] text-[#727789] underline"
+          >
+            Skip
+          </button>
+        )}
+      </div>
+      {photo.processing.status === "error" && (
+        <p role="alert" className="break-words px-3 pb-2.5 text-[12px] text-[#b42335]">
+          {photo.processing.message}
+        </p>
+      )}
     </article>
   );
 }

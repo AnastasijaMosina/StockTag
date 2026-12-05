@@ -1,18 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Photo } from "@/types/photo";
+import type { Photo, PhotoProcessingState, PhotoSource } from "@/types/photo";
 
 export function usePhotos() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const photosRef = useRef<Photo[]>([]);
 
   const updatePhotos = useCallback((update: (current: Photo[]) => Photo[]) => {
-    setPhotos((current) => {
-      const next = update(current);
-      photosRef.current = next;
-      return next;
-    });
+    const next = update(photosRef.current);
+    photosRef.current = next;
+    setPhotos(next);
   }, []);
 
   useEffect(
@@ -23,12 +21,13 @@ export function usePhotos() {
   );
 
   const addPhotos = useCallback(
-    (files: FileList | File[]) => {
-      const added = Array.from(files).map((file) => ({
+    (sources: PhotoSource[]) => {
+      const added: Photo[] = sources.map((source) => ({
+        ...source,
         id: crypto.randomUUID(),
-        file,
-        previewUrl: URL.createObjectURL(file),
+        previewUrl: URL.createObjectURL(source.file),
         selected: false,
+        processing: { status: "idle" },
       }));
 
       if (added.length > 0) {
@@ -47,10 +46,9 @@ export function usePhotos() {
   const togglePhoto = useCallback(
     (id: string) => {
       updatePhotos((current) =>
-        current.map((photo) => ({
-          ...photo,
-          selected: photo.id === id && !photo.selected,
-        })),
+        current.map((photo) =>
+          photo.id === id ? { ...photo, selected: !photo.selected } : photo,
+        ),
       );
     },
     [updatePhotos],
@@ -70,5 +68,19 @@ export function usePhotos() {
     updatePhotos(() => []);
   }, [updatePhotos]);
 
-  return { photos, addPhotos, togglePhoto, removePhoto, clearPhotos };
+  const selectAll = useCallback(() => {
+    updatePhotos((current) => current.map((photo) => ({ ...photo, selected: true })));
+  }, [updatePhotos]);
+
+  const getPhotos = useCallback(() => photosRef.current, []);
+  const setProcessing = useCallback(
+    (id: string, processing: PhotoProcessingState) => {
+      updatePhotos((current) =>
+        current.map((photo) => photo.id === id ? { ...photo, processing } : photo),
+      );
+    },
+    [updatePhotos],
+  );
+
+  return { photos, addPhotos, togglePhoto, removePhoto, clearPhotos, selectAll, getPhotos, setProcessing };
 }
