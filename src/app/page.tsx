@@ -12,16 +12,23 @@ import {
 import { PhotoList } from "@/components/PhotoList";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { ExistingMetadata } from "@/components/ExistingMetadata";
+import { PhotoFileAccess } from "@/components/PhotoFileAccess";
+import { ProcessingControls } from "@/components/ProcessingControls";
 import { usePhotos } from "@/hooks/usePhotos";
+import { useProcessingQueue } from "@/hooks/useProcessingQueue";
 
 const pickerButtonClass =
   "flex h-9 items-center gap-2 rounded-md border border-[#dde0e7] bg-white px-3 text-sm font-medium text-[#34384b] shadow-[0_1px_2px_rgba(30,35,60,.04)] transition-colors hover:bg-[#f8f8fb]";
 
 export default function Home() {
-  const { photos, addPhotos, togglePhoto, removePhoto, clearPhotos } =
+  const { photos, addPhotos, togglePhoto, removePhoto, clearPhotos, selectAll, getPhotos, setProcessing } =
     usePhotos();
+  const queue = useProcessingQueue(getPhotos, setProcessing);
   const selectedPhotos = photos.filter((photo) => photo.selected);
   const previewPhoto = selectedPhotos[0];
+  const analysis = previewPhoto?.processing.status === "analyzed"
+    ? previewPhoto.processing.analysis
+    : undefined;
 
   return (
     <main className="min-h-screen bg-[#fafafa] text-[#252638]">
@@ -53,7 +60,7 @@ export default function Home() {
               <div>
                 <h1 className="text-[18px] font-bold leading-5">Your photos</h1>
                 <p className="mt-1 text-[13px] text-[#687086]">
-                  Select one photo at a time for AI tagging
+                  Select photos for batch analysis
                 </p>
               </div>
             </div>
@@ -72,7 +79,17 @@ export default function Home() {
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={clearPhotos}
+                    onClick={selectAll}
+                    className="text-[12px] font-medium text-[#514fba]"
+                  >
+                    Select all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      queue.cancel();
+                      clearPhotos();
+                    }}
                     className="flex items-center gap-1.5 text-[12px] font-medium text-[#777d8e] hover:text-[#b42335]"
                   >
                     <Trash2 className="size-3.5" aria-hidden="true" />
@@ -84,7 +101,13 @@ export default function Home() {
                 <PhotoList
                   photos={photos}
                   onToggle={togglePhoto}
-                  onRemove={removePhoto}
+                  onRemove={(id) => {
+                    queue.skip(id);
+                    removePhoto(id);
+                  }}
+                  onRetry={queue.retry}
+                  onSkip={queue.skip}
+                  running={queue.running}
                 />
               </div>
             </>
@@ -98,8 +121,8 @@ export default function Home() {
                   Choose photos to get started
                 </h2>
                 <p className="mt-2 text-[13px] leading-5 text-[#7b8092]">
-                  Add one or more images, then select one photo at a time for
-                  AI tagging.
+                  Add JPEGs and select photos for batch analysis.
+                  The preview shows the first selected photo.
                 </p>
                 <PhotoPicker
                   onSelect={addPhotos}
@@ -114,7 +137,7 @@ export default function Home() {
               {photos.length} {photos.length === 1 ? "photo" : "photos"}
             </span>
             {photos.length > 0 && (
-              <span>{selectedPhotos.length} selected for tagging</span>
+              <span>{selectedPhotos.length} selected for analysis</span>
             )}
           </footer>
         </section>
@@ -143,29 +166,39 @@ export default function Home() {
           </div>
 
           <ExistingMetadata photo={previewPhoto} />
+          {previewPhoto && <PhotoFileAccess key={previewPhoto.id} photo={previewPhoto} />}
 
-          <div className="rounded-xl border border-[#e7e9ef] p-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[15px] font-bold">AI tagging selection</h2>
-              <span className="rounded-full bg-[#eef0ff] px-2 py-1 text-[11px] font-semibold text-[#5559c7]">
-                {selectedPhotos.length} selected
-              </span>
-            </div>
-            <p className="mt-2 text-[12px] leading-5 text-[#727789]">
-              {selectedPhotos.length > 0
-                ? "This photo is selected and ready to be used in the AI tag prompt."
-                : "Select a photo to prepare it for the AI tag prompt."}
-            </p>
-          </div>
+          <ProcessingControls
+            photos={photos}
+            running={queue.running}
+            cancelling={queue.cancelling}
+            onStart={queue.start}
+            onCancel={queue.cancel}
+          />
 
           <div className="rounded-xl border border-[#e7e9ef] p-3">
             <div className="flex items-center gap-2">
               <Tags className="size-[18px]" aria-hidden="true" />
               <h2 className="text-[15px] font-bold">Keywords</h2>
             </div>
-            <p className="mt-2 text-[12px] text-[#727789]">
-              AI-generated keywords will appear here after analysis.
-            </p>
+            {analysis ? (
+              <div className="mt-2 space-y-2 text-[12px]">
+                <p className="font-semibold">{analysis.title}</p>
+                <p className="text-[#727789]">{analysis.description}</p>
+                <ul className="flex flex-wrap gap-1.5" aria-label="Generated keywords">
+                  {analysis.keywords.map((keyword) => (
+                    <li key={keyword} className="max-w-full break-words rounded-md bg-[#eef0ff] px-2 py-1 text-[#514fba]">
+                      {keyword}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-[#727789]">Analysis only. Metadata has not been written to the original.</p>
+              </div>
+            ) : (
+              <p className="mt-2 text-[12px] text-[#727789]">
+                AI-generated keywords for the first selected photo will appear after analysis.
+              </p>
+            )}
           </div>
 
           <div className="rounded-xl border border-[#e7e9ef] p-3">

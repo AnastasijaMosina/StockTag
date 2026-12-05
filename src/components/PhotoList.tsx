@@ -5,9 +5,12 @@ interface PhotoListProps {
   photos: Photo[];
   onToggle: (id: string) => void;
   onRemove: (id: string) => void;
+  onRetry: (id: string) => void;
+  onSkip: (id: string) => void;
+  running: boolean;
 }
 
-export function PhotoList({ photos, onToggle, onRemove }: PhotoListProps) {
+export function PhotoList({ photos, onToggle, onRemove, onRetry, onSkip, running }: PhotoListProps) {
   if (photos.length === 0) return null;
 
   return (
@@ -18,6 +21,9 @@ export function PhotoList({ photos, onToggle, onRemove }: PhotoListProps) {
           photo={photo}
           onToggle={onToggle}
           onRemove={onRemove}
+          onRetry={onRetry}
+          onSkip={onSkip}
+          running={running}
         />
       ))}
     </div>
